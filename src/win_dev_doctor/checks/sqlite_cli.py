@@ -1,4 +1,4 @@
-"""Check that the sqlite3 command-line shell is on PATH."""
+"""Check that sqlite3 CLI is on PATH."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import subprocess
 from win_dev_doctor.models import BaseCheck, CheckResult, Status
 
 
-def _sqlite_version() -> str | None:
+def _sqlite3_version() -> str | None:
     try:
         proc = subprocess.run(
             ["sqlite3", "--version"],
@@ -26,11 +26,11 @@ def _sqlite_version() -> str | None:
 
 
 class SqliteCliCheck(BaseCheck):
-    id = "sqlite3"
+    id = "sqlite_cli"
     name = "SQLite CLI"
     category = "toolchain"
-    description = "Check whether the sqlite3 command-line shell is on PATH and report its version."
-    order = 46
+    description = "Check whether sqlite3 CLI is on PATH and report its version."
+    order = 55
 
     def run(self) -> CheckResult:
         if not shutil.which("sqlite3"):
@@ -40,13 +40,10 @@ class SqliteCliCheck(BaseCheck):
                 category=self.category,
                 status=Status.INFO,
                 summary="sqlite3 is not installed or not on PATH (skipped)",
-                fix_hint=(
-                    "Install it with `winget install SQLite.SQLite` "
-                    "if you inspect SQLite databases from the terminal."
-                ),
+                fix_hint="Install SQLite CLI with `winget install SQLite.SQLite`.",
             )
 
-        version = _sqlite_version()
+        version = _sqlite3_version()
         if version is None:
             return CheckResult(
                 check_id=self.id,
@@ -54,7 +51,7 @@ class SqliteCliCheck(BaseCheck):
                 category=self.category,
                 status=Status.WARN,
                 summary="sqlite3 is on PATH but `sqlite3 --version` could not be read",
-                fix_hint="Run `sqlite3 --version` in a terminal to see the error, or reinstall sqlite3.",
+                fix_hint="Run `sqlite3 --version` in a terminal to see the error, or reinstall SQLite.",
             )
 
         return CheckResult(
