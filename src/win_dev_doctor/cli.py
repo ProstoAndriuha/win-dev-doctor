@@ -1620,7 +1620,12 @@ def fix(
     ] = False,
     yes: Annotated[
         bool,
-        typer.Option("--yes", "-y", help="Apply fixes without confirmation prompt."),
+        typer.Option(
+            "--yes",
+            "-y",
+            "--non-interactive",
+            help="Apply fixes without confirmation prompt (suitable for CI or scripts).",
+        ),
     ] = False,
     symlinks: Annotated[
         bool,
@@ -1676,6 +1681,11 @@ def fix(
         if defender:
             _run_defender_flow(dry_run=dry_run, yes=yes, console=console)
         return
+    if yes and interactive:
+        raise typer.BadParameter(
+            "Use --yes/--non-interactive and --interactive separately.",
+            param_hint="--interactive",
+        )
     if symlinks:
         console.print("[bold cyan]Windows Developer Mode / Symlinks Guide[/bold cyan]")
         console.print(
