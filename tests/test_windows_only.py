@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from win_dev_doctor.checks import disk_space, excluded_ports, long_paths, wsl
+from win_dev_doctor.checks import disk_space, excluded_ports, long_paths, paging_file, wsl
 from win_dev_doctor.models import Status
 
 
@@ -14,6 +14,7 @@ from win_dev_doctor.models import Status
         (disk_space, disk_space.DiskSpaceCheck),
         (excluded_ports, excluded_ports.ExcludedPortsCheck),
         (long_paths, long_paths.LongPathsCheck),
+        (paging_file, paging_file.PagingFileCheck),
         (wsl, wsl.WslCheck),
     ],
 )
