@@ -183,6 +183,7 @@ The descriptions below come from each check's registry metadata. A check's sugge
 | `ruff` | Ruff | Check whether Ruff is on PATH and report its version. |
 | `ansible` | Ansible | Check whether ansible is on PATH and report its version. |
 | `dust` | dust | Check whether dust is on PATH and report its version. |
+| `kotlin` | Kotlin | Check whether kotlinc is on PATH and report its version. |
 | `mosh` | mosh | Check whether mosh (mobile shell) is on PATH and report its version. |
 | `scala` | Scala / sbt | Check whether scala or sbt is on PATH. |
 | `terraform` | Terraform / OpenTofu | Check whether terraform or tofu is on PATH and report their versions. |
