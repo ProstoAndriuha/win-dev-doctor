@@ -15,7 +15,10 @@ Supported MCP protocol versions in `initialize`: `2025-11-25`, `2025-06-18`, `20
 
 ## MCP Tools
 
-All mutating tools default to `dry_run=true` where applicable and declare standard MCP `annotations` (`readOnlyHint`, `destructiveHint`).
+Check `readOnlyHint` and `destructiveHint` in the `tools/list` response before approving a call.
+`clean_caches`, `fix_environment`, and `setup_mcp_client` default to `dry_run=true`.
+`kill_port` and `rollback_last_fix` have no preview. For example, call `list_ports` with
+`{"port": 3000}` and check the process name and PID before stopping the listener.
 
 | Tool | `readOnlyHint` | `destructiveHint` | Parameters | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -28,7 +31,7 @@ All mutating tools default to `dry_run=true` where applicable and declare standa
 | `preview_fixes` | `true` | `false` | `fix_path` (`boolean`, default `true`), `fix_git` (`boolean`, default `true`) | Dry-run preview of user `PATH` cleanup and recommended Windows Git settings without modifying state. |
 | `fix_environment` | `false` | `true` | `dry_run` (`boolean`, default `true`), `fix_path` (`boolean`, default `true`), `fix_git` (`boolean`, default `true`) | Preview or apply user `PATH` and Git fixes; applying writes a timestamped backup for `rollback_last_fix`. |
 | `rollback_last_fix` | `false` | `true` | *(none)* | Restore user `PATH` and Git settings from the most recent backup written by `wdd fix` / `fix_environment`. |
-| `generate_report` | `false` | `false` | `format` (`"md"` \| `"html"`), `only` (`string`, optional), `redact` (`boolean`, default `true`), `output_path` (`string`, optional) | Generate a Markdown or standalone HTML diagnostic report (redacting local usernames by default) and optionally write it to `output_path`. |
+| `generate_report` | `false` | `false` | `format` (`"md"` \| `"html"`), `only` (`string`, optional), `redact` (`boolean`, default `true`), `output_path` (`string`, optional) | Generate a Markdown or standalone HTML diagnostic report with local usernames redacted by default. Writing to `output_path` can overwrite an existing report. |
 | `setup_mcp_client` | `false` | `true` | `client` (`string`, **required**), `runner` (`"uvx"` \| `"wdd"`, default `"uvx"`), `dry_run` (`boolean`, default `true`) | Preview or register `win-dev-doctor` in a supported client config file (creating a `.bak` backup before writing). |
 
 ---
@@ -88,6 +91,10 @@ All 9 clients registered in [`CLIENTS`](../src/win_dev_doctor/mcp_setup.py):
 | `gemini-cli` | Gemini CLI | `%USERPROFILE%\.gemini\settings.json` | `mcpServers` | Global config |
 
 ### Manual Configuration Examples
+
+Merge the `win-dev-doctor` entry into your existing server list to keep other registrations.
+For a local installation, replace `"command": "uvx"` and the entire `args` array with
+`"command": "wdd"` and `"args": ["mcp"]`. Keep your client's other fields unchanged.
 
 **Standard `mcpServers` format** (`claude-desktop`, `claude-code`, `cursor`, `windsurf`, `gemini-cli`):
 
