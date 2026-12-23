@@ -30,6 +30,7 @@ CLIENTS: dict[str, ClientSpec] = {
     "cline": ClientSpec("cline", "Cline for VS Code", "mcpServers"),
     "roo-code": ClientSpec("roo-code", "Roo Code for VS Code", "mcpServers"),
     "gemini-cli": ClientSpec("gemini-cli", "Gemini CLI", "mcpServers"),
+    "continue": ClientSpec("continue", "Continue", "mcpServers"),
 }
 
 _JSON_STRING = r'"(?:\\.|[^"\\])*"'
@@ -75,6 +76,10 @@ def resolve_client_path(client_id: str, *, home: Path | None = None, cwd: Path |
     if client_id == "gemini-cli":
         return base_home / ".gemini" / "settings.json"
 
+    if client_id == "continue":
+        # Continue loads JSON files from this folder, so its config.yaml stays untouched.
+        return base_home / ".continue" / "mcpServers" / "mcp.json"
+
     if client_id in {"zed", "cline", "roo-code"}:
         config_home = Path(os.environ.get("XDG_CONFIG_HOME") or (base_home / ".config"))
         if sys.platform == "win32":
@@ -100,11 +105,15 @@ def detect_installed_clients(*, home: Path | None = None, cwd: Path | None = Non
     detected: list[str] = []
     for cid in (
         "claude-desktop", "cursor", "claude-code", "vscode", "windsurf",
-        "zed", "cline", "roo-code", "gemini-cli",
+        "zed", "cline", "roo-code", "gemini-cli", "continue",
     ):
         cfg_path = resolve_client_path(cid, home=home, cwd=cwd)
         if cid == "claude-code":
             if cfg_path.exists():
+                detected.append(cid)
+        elif cid == "continue":
+            # The mcpServers folder is optional; ~/.continue shows that Continue is installed.
+            if cfg_path.parent.parent.is_dir():
                 detected.append(cid)
         elif cfg_path.exists() or cfg_path.parent.is_dir():
             detected.append(cid)

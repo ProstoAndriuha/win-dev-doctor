@@ -76,7 +76,7 @@ wdd setup --remove                     # Remove `win-dev-doctor` entries
 
 ### Supported Clients & Config Formats
 
-All 9 clients registered in [`CLIENTS`](../src/win_dev_doctor/mcp_setup.py):
+All 10 clients registered in [`CLIENTS`](../src/win_dev_doctor/mcp_setup.py):
 
 | Client ID | Name | Windows Config Path | Root Key | Notes |
 | :--- | :--- | :--- | :--- | :--- |
@@ -89,6 +89,7 @@ All 9 clients registered in [`CLIENTS`](../src/win_dev_doctor/mcp_setup.py):
 | `cline` | Cline for VS Code | `%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json` | `mcpServers` | Sets `"disabled": false, "autoApprove": []` |
 | `roo-code` | Roo Code for VS Code | `%APPDATA%\Code\User\globalStorage\rooveterinaryinc.roo-cline\settings\mcp_settings.json` | `mcpServers` | Sets `"disabled": false, "alwaysAllow": []` |
 | `gemini-cli` | Gemini CLI | `%USERPROFILE%\.gemini\settings.json` | `mcpServers` | Global config |
+| `continue` | Continue | `%USERPROFILE%\.continue\mcpServers\mcp.json` | `mcpServers` | Global config; `config.yaml` is not changed |
 
 ### Manual Configuration Examples
 
@@ -96,7 +97,7 @@ Merge the `win-dev-doctor` entry into your existing server list to keep other re
 For a local installation, replace `"command": "uvx"` and the entire `args` array with
 `"command": "wdd"` and `"args": ["mcp"]`. Keep your client's other fields unchanged.
 
-**Standard `mcpServers` format** (`claude-desktop`, `claude-code`, `cursor`, `windsurf`, `gemini-cli`):
+**Standard `mcpServers` format** (`claude-desktop`, `claude-code`, `cursor`, `windsurf`, `gemini-cli`, `continue`):
 
 ```json
 {
