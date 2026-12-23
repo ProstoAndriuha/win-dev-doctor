@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
+import shlex
 
+import pytest
+import typer
 from typer.testing import CliRunner
 
-from win_dev_doctor.cli import app
+from win_dev_doctor.cli import _AUTO_FIX_HINTS, app
 
 runner = CliRunner()
 
@@ -18,7 +22,7 @@ def test_explain_known_check() -> None:
     assert "Description:" in result.stdout
     assert "Why it matters:" in result.stdout
     assert "How to fix:" in result.stdout
-    assert "wdd fix --path" in result.stdout
+    assert "wdd fix --no-git" in result.stdout
 
 
 def test_explain_known_check_case_insensitive_and_json() -> None:
@@ -30,6 +34,17 @@ def test_explain_known_check_case_insensitive_and_json() -> None:
     assert data["description"]
     assert data["why_it_matters"]
     assert data["how_to_fix"]
+
+
+@pytest.mark.parametrize("check_id", sorted(_AUTO_FIX_HINTS))
+def test_explain_suggests_a_command_that_exists(check_id: str) -> None:
+    result = runner.invoke(app, ["explain", check_id, "--json"])
+    assert result.exit_code == 0
+    suggested = re.search(r"`wdd ([^`]+)`", json.loads(result.stdout)["how_to_fix"])
+    assert suggested
+    name, *args = shlex.split(suggested.group(1))
+    # Parses the arguments without running the command; an unknown option raises.
+    typer.main.get_command(app).commands[name].make_context(name, args)
 
 
 def test_explain_unknown_check_returns_exit_code_1() -> None:

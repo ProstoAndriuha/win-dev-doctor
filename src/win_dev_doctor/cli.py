@@ -996,12 +996,12 @@ _CATEGORY_WHY_MATTERS: dict[str, str] = {
 }
 
 _AUTO_FIX_HINTS: dict[str, str] = {
-    "path": "Run `wdd fix --path` to remove missing or duplicate PATH entries with a backup.",
-    "git": "Run `wdd fix --git` to apply recommended Windows Git settings safely.",
-    "wslconfig": "Run `wdd fix --wsl` to generate or update `.wslconfig` with sensible limits.",
-    "long-paths": "Run `wdd admin-fix` in an elevated terminal to enable Win32 long paths.",
-    "defender": "Run `wdd admin-fix` in an elevated terminal to add Defender workspace exclusions.",
-    "symlinks": "Run `wdd admin-fix` in an elevated terminal to enable Developer Mode for symlinks.",
+    "path": "Run `wdd fix --no-git` to remove missing or duplicate PATH entries with a backup.",
+    "git": "Run `wdd fix --no-path` to apply recommended Windows Git settings safely.",
+    "wslconfig": "Run `wdd fix --wslconfig` to generate or update `.wslconfig` with sensible limits.",
+    "long-paths": "Run `wdd fix --long-paths` in an elevated terminal to enable Win32 long paths.",
+    "defender": "Run `wdd fix --defender` in an elevated terminal to add Defender workspace exclusions.",
+    "symlinks": "Run `wdd fix --symlinks` for guided steps to enable Developer Mode for symlinks.",
 }
 
 
