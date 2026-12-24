@@ -2276,12 +2276,78 @@ def tui() -> None:
             console.print("[yellow]Unknown option. Choose 1, 2, 3, or q.[/yellow]")
 
 
+INIT_PRESETS: dict[str, tuple[str, ...]] = {
+    "python": (
+        "path",
+        "env",
+        "git",
+        "ports",
+        "python-launcher",
+        "python-env",
+        "uv",
+        "ruff",
+        "mypy",
+        "py-packaging",
+    ),
+    "node": (
+        "path",
+        "env",
+        "git",
+        "ports",
+        "node-managers",
+        "js-globals",
+        "corepack",
+        "bun",
+        "biome",
+    ),
+    "rust": (
+        "path",
+        "env",
+        "git",
+        "ports",
+        "rust",
+        "long-paths",
+    ),
+    "ai": (
+        "path",
+        "env",
+        "git",
+        "ports",
+        "python-launcher",
+        "uv",
+        "cuda",
+        "torch-cuda",
+        "ollama",
+        "lm_studio",
+    ),
+    "docker": (
+        "path",
+        "env",
+        "git",
+        "ports",
+        "docker",
+        "wsl",
+        "wslconfig",
+        "vhdx-bloat",
+    ),
+}
+
+
 @app.command()
 def init(
     output: Annotated[
         Path,
         typer.Option("--output", "-o", help="Path to write the .wdd.toml config file."),
     ] = Path(".wdd.toml"),
+    preset: Annotated[
+        str | None,
+        typer.Option(
+            "--preset",
+            "-p",
+            help="Use a stack preset template (python, node, rust, ai, docker).",
+            metavar="NAME",
+        ),
+    ] = None,
     force: Annotated[
         bool,
         typer.Option("--force", "-f", help="Overwrite existing .wdd.toml if it exists."),
@@ -2294,23 +2360,35 @@ def init(
         console.print(f"[yellow]{output} already exists. Use --force to overwrite.[/yellow]")
         raise typer.Exit(code=1)
 
-    checks = ["path", "env", "git", "ports"]
-    if Path("pyproject.toml").exists():
-        checks.extend(["python_launcher", "ruff_tool"])
-    if Path("package.json").exists():
-        checks.extend(["node_managers", "js_global_path"])
-    if Path("Cargo.toml").exists():
-        checks.append("rust")
-    if Path("go.mod").exists():
-        checks.append("golang")
-    if Path("Dockerfile").exists():
-        checks.append("docker")
+    if preset is not None:
+        key = preset.strip().lower()
+        if key not in INIT_PRESETS:
+            valid = ", ".join(sorted(INIT_PRESETS))
+            raise typer.BadParameter(
+                f"Unknown preset '{preset}'. Choose one of: {valid}.",
+                param_hint="--preset",
+            )
+        checks = list(INIT_PRESETS[key])
+        header = f"# win-dev-doctor project configuration (preset: {key})\n"
+    else:
+        checks = ["path", "env", "git", "ports"]
+        if Path("pyproject.toml").exists():
+            checks.extend(["python_launcher", "ruff_tool"])
+        if Path("package.json").exists():
+            checks.extend(["node_managers", "js_global_path"])
+        if Path("Cargo.toml").exists():
+            checks.append("rust")
+        if Path("go.mod").exists():
+            checks.append("golang")
+        if Path("Dockerfile").exists():
+            checks.append("docker")
+        header = "# win-dev-doctor project configuration\n"
 
     checks_toml = ", ".join(f'"{c}"' for c in checks)
     content = (
-        "# win-dev-doctor project configuration\n"
-        "[wdd]\n"
-        f"checks = [{checks_toml}]\n"
+        header
+        + "[wdd]\n"
+        + f"checks = [{checks_toml}]\n"
     )
     output.write_text(content, encoding="utf-8")
     console.print(f"[green]Created {output}[/green] ({len(checks)} checks configured)")
