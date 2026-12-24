@@ -94,7 +94,9 @@ def discover_checks(
                 instance = loaded
             else:
                 continue
-        except Exception:
+        except Exception as exc:
+            source = getattr(ep, "name", "") or getattr(ep, "value", "") or "<plugin>"
+            _LOGGER.warning("Failed to load check plugin %s: %s", source, exc)
             continue
 
         check_id = instance.id

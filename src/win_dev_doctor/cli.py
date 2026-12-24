@@ -781,7 +781,9 @@ def check(
     if markdown or clipboard:
         lines = ["| Status | Check | Summary |", "|---|---|---|"]
         for res in results:
-            lines.append(f"| {res.status.value.upper()} | {res.name} (`{res.check_id}`) | {res.summary} |")
+            safe_name = res.name.replace("|", "\\|").replace("\n", " ")
+            safe_summary = res.summary.replace("|", "\\|").replace("\n", " ")
+            lines.append(f"| {res.status.value.upper()} | {safe_name} (`{res.check_id}`) | {safe_summary} |")
         text = "\n".join(lines)
         if clipboard:
             from win_dev_doctor.clipboard import ClipboardError, copy_to_clipboard
