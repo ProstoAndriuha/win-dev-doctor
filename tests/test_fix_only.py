@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 from typer.testing import CliRunner
 
 from win_dev_doctor.cli import app
 
 runner = CliRunner()
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def test_fix_only_path_runs_only_path_fix(monkeypatch):
@@ -96,4 +99,5 @@ def test_fix_only_rejects_unknown_check_with_suggestion():
 def test_fix_only_rejects_conflicting_flags():
     result = runner.invoke(app, ["fix", "--only", "path", "--no-git"])
     assert result.exit_code != 0
-    assert "Combine --only only with --dry-run or --yes" in result.output
+    plain = " ".join(_ANSI_RE.sub("", result.output).split())
+    assert "Combine --only only with --dry-run or --yes" in plain
