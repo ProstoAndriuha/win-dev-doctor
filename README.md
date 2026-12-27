@@ -142,6 +142,13 @@ repository-relative file that owns the check, such as its checked-in workflow.
 For CI test reports, run `wdd check --format junit > wdd-junit.xml`. Each check is
 a JUnit test case: warnings are reported as skipped and failures as failures.
 
+For a standalone, shareable HTML artifact, run `wdd check --format html > wdd-report.html`.
+The report uses the same redaction and light/dark theme as `wdd report --format html`;
+details can be expanded or collapsed without external dependencies. Add `--strict`
+to return exit code 1 when any check warns or fails. Redaction covers recognized
+usernames, hostnames and token patterns in the HTML; review a report before sharing.
+With `--watch`, progress on stderr is not redacted: redirect stdout only, not `2>&1`.
+
 Save a report before and after an environment change, then compare the two:
 
 ```powershell
@@ -372,6 +379,7 @@ Regenerate with `uv run python scripts/generate_checks_table.py`.
 | `make` | toolchain | Check whether GNU Make is on PATH and report its version. |
 | `fd` | toolchain | Check whether fd (fd-find) is on PATH and report its version. |
 | `just` | toolchain | Check whether the just command runner is on PATH and report its version. |
+| `meson` | toolchain | Check whether Meson is on PATH and report its version. |
 | `pipx` | toolchain | Report the pipx version and whether its installed apps can be found on PATH. |
 | `fzf` | toolchain | Check whether fzf (fuzzy finder) is on PATH and report its version. |
 | `pip-config` | toolchain | Check pip configuration files for malformed package index URLs. |
@@ -419,6 +427,7 @@ Regenerate with `uv run python scripts/generate_checks_table.py`.
 | `fx_tool` | toolchain | Check whether fx (terminal JSON viewer) is on PATH and report its version. |
 | `graphviz` | toolchain | Check whether Graphviz (`dot`) is on PATH and report its version. |
 | `mongosh` | toolchain | Check whether mongosh (MongoDB Shell) is on PATH and report its version. |
+| `nginx` | toolchain | Check whether nginx is on PATH and report its version. |
 | `ninja` | toolchain | Check whether ninja (build tool) is on PATH and report its version. |
 | `oha` | toolchain | Check whether oha (HTTP load tester) is on PATH and report its version. |
 | `pandoc` | toolchain | Check whether pandoc (document converter) is on PATH and report its version. |
@@ -499,6 +508,7 @@ Regenerate with `uv run python scripts/generate_checks_table.py`.
 | `clock-sync` | windows | Check whether Windows Time is disabled or reports a significant phase offset. |
 | `codex` | ai | Check the Codex CLI version and validate the user config.toml syntax. |
 | `lm_studio` | ai | Check whether the LM Studio CLI (lms) is on PATH and its local server port (1234) is listening. |
+| `local_llm` | ai | Check whether llama-server, vLLM or Jan is on PATH or answering on its default port, and warn when another program holds the port of an installed one. |
 | `ollama` | ai | Check whether Ollama CLI is on PATH and its local API port (11434) is listening. |
 | `playwright` | toolchain | Check whether Playwright is installed and browser binaries exist in the Playwright cache. |
 | `starship-config` | toolchain | Validate the TOML syntax of the Starship prompt configuration. |

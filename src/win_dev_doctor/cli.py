@@ -51,7 +51,7 @@ from win_dev_doctor.command_output import decode_command_output
 from win_dev_doctor.docker_ports import DockerBinding, containers_for_port, list_docker_bindings
 from win_dev_doctor.fixer import apply_fixes, list_backups, restore_backup, rollback_last_fix
 from win_dev_doctor.mcp_setup import CLIENTS, configure_client, detect_installed_clients, registration_status
-from win_dev_doctor.models import BaseCheck, CheckResult, Status, check_tags
+from win_dev_doctor.models import BaseCheck, CheckResult, Status, check_tags, is_slow_check
 from win_dev_doctor.path_snapshot import collect_path_snapshot, diff_snapshot, export_snapshot
 from win_dev_doctor.profile import detect_tool_versions, load_profile_file, render_profile_toml
 from win_dev_doctor.project_config import ProjectConfig, load_project_config
@@ -598,7 +598,7 @@ def check(
     ] = False,
     report_format: Annotated[
         str,
-        typer.Option("--format", help="Output format: table, sarif, or junit."),
+        typer.Option("--format", help="Output format: table, sarif, junit, or html."),
     ] = "table",
     sarif_location: Annotated[
         str | None,
@@ -613,6 +613,13 @@ def check(
     deep: Annotated[
         bool,
         typer.Option("--deep", help="Include additional checks, such as the Windows application crash log."),
+    ] = False,
+    quick: Annotated[
+        bool,
+        typer.Option(
+            "--quick",
+            help="Fast mode: skip slow network, VM/container, and heavy scan checks.",
+        ),
     ] = False,
     changed: Annotated[
         bool,
@@ -698,11 +705,13 @@ def check(
             raise typer.BadParameter("Requires --watch.", param_hint="--interval")
         if not 0.2 <= interval <= 3600:
             raise typer.BadParameter("Use an interval from 0.2 to 3600 seconds.", param_hint="--interval")
+    if quick and deep:
+        raise typer.BadParameter("Choose either --quick or --deep.", param_hint="--quick")
     if changed and failed_only:
         raise typer.BadParameter("Choose either --changed or --failed.", param_hint="--changed")
     format_mode = report_format.strip().lower()
-    if format_mode not in ("table", "sarif", "junit"):
-        raise typer.BadParameter("Choose table, sarif, or junit.", param_hint="--format")
+    if format_mode not in ("table", "sarif", "junit", "html"):
+        raise typer.BadParameter("Choose table, sarif, junit, or html.", param_hint="--format")
     if format_mode != "table" and json_out:
         raise typer.BadParameter(f"Choose either --json or --format {format_mode}.", param_hint="--format")
     if clipboard and (json_out or format_mode != "table"):
@@ -758,6 +767,8 @@ def check(
         }
         if wanted_tags:
             checks = [chk for chk in checks if check_tags(chk) & wanted_tags]
+    if quick:
+        checks = [chk for chk in checks if not is_slow_check(chk)]
     if changed or failed_only:
         snapshot = load_check_snapshot()
         if snapshot is None:
@@ -805,6 +816,16 @@ def check(
 
     if format_mode == "junit":
         typer.echo(render_junit_report(results, timings_ms))
+        if strict and failed:
+            raise typer.Exit(code=1)
+        return
+
+    if format_mode == "html":
+        # Keep redirected HTML valid UTF-8 even on legacy Windows codepages.
+        # The renderer escapes text and uses ASCII CSS/JS, so non-ASCII text
+        # can safely be encoded as HTML character references.
+        rendered = render_html_report(results).encode("ascii", "xmlcharrefreplace").decode("ascii")
+        typer.echo(rendered)
         if strict and failed:
             raise typer.Exit(code=1)
         return
@@ -909,6 +930,9 @@ def check(
 
     if failed:
         raise typer.Exit(code=1)
+
+
+app.command("doctor", help="Alias for `wdd check` (e.g. `wdd doctor --quick`).")(check)
 
 
 def build_watch_table(
@@ -1894,10 +1918,77 @@ def fix(
             "Combine only with --dry-run or --yes.",
         ),
     ] = False,
+    only: Annotated[
+        str | None,
+        typer.Option(
+            "--only",
+            help=(
+                "Apply only the fix for a single check ID "
+                "(path, git, wslconfig, long-paths, defender, symlinks)."
+            ),
+            metavar="CHECK_ID",
+        ),
+    ] = None,
     no_color: NoColorOption = False,
 ) -> None:
     """Safely fix user PATH and Git Windows settings with automatic backup and rollback."""
     console = _command_console(no_color)
+    if only is not None:
+        if (
+            rollback
+            or list_backups_
+            or restore is not None
+            or symlinks
+            or no_path
+            or no_git
+            or interactive
+            or long_paths
+            or defender
+            or wslconfig
+        ):
+            raise typer.BadParameter(
+                "Combine --only only with --dry-run or --yes.",
+                param_hint="--only",
+            )
+        target = only.strip().lower().replace("_", "-")
+        fixable_ids = ("defender", "git", "long-paths", "path", "symlinks", "wslconfig")
+        if target not in fixable_ids:
+            known_ids = {c.id for c in discover_checks()}
+            fixable_list = ", ".join(fixable_ids)
+            if target in known_ids:
+                raise typer.BadParameter(
+                    f"Check '{target}' does not have an automated fix. Fixable check IDs: {fixable_list}.",
+                    param_hint="--only",
+                )
+            close = difflib.get_close_matches(target, fixable_ids, n=1, cutoff=0.5)
+            hint = f" Did you mean '{close[0]}'?" if close else ""
+            raise typer.BadParameter(
+                f"Unknown check ID '{only}'.{hint} Fixable check IDs: {fixable_list}.",
+                param_hint="--only",
+            )
+        if target == "path":
+            _run_fix_flow(dry_run=dry_run, yes=yes, fix_path=True, fix_git=False, output=console)
+        elif target == "git":
+            _run_fix_flow(dry_run=dry_run, yes=yes, fix_path=False, fix_git=True, output=console)
+        elif target == "wslconfig":
+            _run_wslconfig_flow(dry_run=dry_run, yes=yes, console=console)
+        elif target == "long-paths":
+            _run_long_paths_flow(dry_run=dry_run, yes=yes, console=console)
+        elif target == "defender":
+            _run_defender_flow(dry_run=dry_run, yes=yes, console=console)
+        elif target == "symlinks":
+            console.print("[bold cyan]Windows Developer Mode / Symlinks Guide[/bold cyan]")
+            console.print(
+                "1. Open Settings -> System -> For developers: "
+                "[bold]start ms-settings:developers[/bold]"
+            )
+            console.print("2. Turn ON [bold]Developer Mode[/bold] (allows unprivileged symlinks).")
+            console.print(
+                "3. Or run in elevated PowerShell:\n"
+                '   [dim]reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock" '
+                "/v AllowDevelopmentWithoutDevApps /t REG_DWORD /d 1 /f[/dim]"
+            )
+        return
     if wslconfig and (
         rollback or list_backups_ or restore is not None or symlinks or no_path or no_git or interactive
     ):
