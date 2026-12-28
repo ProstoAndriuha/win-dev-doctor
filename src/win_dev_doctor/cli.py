@@ -1273,6 +1273,7 @@ def ports(
     if docker:
         bindings = list_docker_bindings() if entries else []
     if json_out:
+        sorted_entries = sorted(entries, key=lambda e: (e.port, e.address, e.pid))
         payload = [
             {
                 "port": e.port,
@@ -1283,7 +1284,7 @@ def ports(
                 "cmdline": e.command_preview,
                 **({"docker_containers": containers_for_port(e, bindings)} if bindings is not None else {}),
             }
-            for e in entries
+            for e in sorted_entries
         ]
         console.print_json(json.dumps(payload, indent=2, ensure_ascii=False))
         return
