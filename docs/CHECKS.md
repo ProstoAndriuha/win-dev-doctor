@@ -82,6 +82,7 @@ The descriptions below come from each check's registry metadata. A check's sugge
 
 | ID | Check | What it inspects |
 | --- | --- | --- |
+| `firewall` | Windows Firewall Dev Rules | Check for Windows Firewall rules blocking common local dev runtimes or ports. |
 | `ports` | Active Dev Ports | List processes bound to common local development ports (3000, 5173, 8000, 8080, etc.). |
 | `excluded-ports` | Excluded TCP Port Ranges | Detect Hyper-V / WSL2 / WinNAT reserved TCP port ranges blocking common dev ports. |
 | `hosts-file` | Hosts File & Localhost | Verify localhost resolution and check the hosts file for duplicate, malformed or suspicious entries. |
