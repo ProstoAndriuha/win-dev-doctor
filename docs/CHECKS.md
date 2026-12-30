@@ -92,6 +92,7 @@ The descriptions below come from each check's registry metadata. A check's sugge
 | --- | --- | --- |
 | `dotfiles-secrets` | Dotfiles Secret Audit | Audit .npmrc, .pypirc, and .netrc for plaintext tokens or passwords. |
 | `repo-hygiene` | Repo .env Hygiene | Warn when .env or .env.local in the current Git repository is tracked by Git. |
+| `env-secrets` | Environment Secrets | Detect plaintext API keys, tokens, and passwords in tracked .env files and shell profiles. |
 
 ## Toolchain
 

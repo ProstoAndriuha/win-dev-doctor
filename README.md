@@ -516,6 +516,7 @@ Regenerate with `uv run python scripts/generate_checks_table.py`.
 | `msvc` | toolchain | Check for the MSVC compiler, its matching linker, and Visual Studio C++ installations. |
 | `homebrew` | toolchain | Check the installed Homebrew prefix and its bin directory on PATH. |
 | `repo-hygiene` | security | Warn when .env or .env.local in the current Git repository is tracked by Git. |
+| `env-secrets` | security | Detect plaintext API keys, tokens, and passwords in tracked .env files and shell profiles. |
 | `xcode-clt` | toolchain | Check that macOS has an existing developer directory selected by xcode-select. |
 | `java-android` | toolchain | Check JAVA_HOME, Android SDK locations, and Java and ADB PATH precedence. |
 | `clock-sync` | windows | Check whether Windows Time is disabled or reports a significant phase offset. |
