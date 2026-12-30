@@ -56,7 +56,7 @@ Run `scoop update win-dev-doctor` to upgrade.
 | `check` | `--only` selects check IDs. `--strict` exits with code 1 on warnings or failures. | `wdd check --only path,git --strict` |
 | `ports` | `--port` filters by port number. `--json` prints machine-readable results. | `wdd ports --port 3000 --json` |
 | `fix` | `--dry-run` previews changes. `--no-git` skips Git fixes. | `wdd fix --dry-run --no-git` |
-| `setup` | `--client` selects an MCP client. `--dry-run` previews its config changes. | `wdd setup --client cursor --dry-run` |
+| `setup` | `--client` selects an MCP client. `--dry-run` previews changes. `--doctor` checks syntax and duplicate keys without editing files. | `wdd setup --doctor --json` |
 | `config` | `--json` prints the current configuration in JSON. | `wdd config --json` |
 | `report` | `--format` picks Markdown or HTML. `--output` selects the destination. | `wdd report --format html --output doctor.html` |
 
@@ -280,6 +280,7 @@ Auto-configure **Claude Desktop, Claude Code, Cursor, or VS Code** in one comman
 
 ```powershell
 wdd config                                # Show detected AI clients & config paths
+wdd setup --doctor                        # Check detected configs for syntax errors and duplicate keys
 wdd setup --status                        # Inspect registrations without changing config files
 wdd setup --dry-run                       # Preview config changes
 wdd setup                                 # Register in detected clients
@@ -287,10 +288,13 @@ wdd setup --client claude-desktop,cursor  # Target specific clients
 wdd ports --watch                         # Live-refresh listening dev ports
 ```
 
-`wdd setup --status` checks all four clients, including ones with no config file.
-Use `--client cursor,vscode` to narrow the list. A registered launcher is
-resolved using the current environment; a stale launcher could not be found.
-The check does not start any servers.
+`wdd setup --doctor` reads detected configs without changing them. It exits with
+code 1 if any config is invalid. Missing or unreadable files are skipped with
+`INFO`. Add `--json` for machine-readable results.
+
+`wdd setup --status` checks registrations for all supported clients, including
+ones with no config file. It looks up launchers without starting any servers.
+Use `--client cursor,vscode` with either command to narrow the list.
 
 In clients with a prompt picker, choose `troubleshoot-port` to identify a port's owner, `fix-windows-path` to preview PATH repairs, or `clean-dev-disk` to review package caches before cleanup.
 

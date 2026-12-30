@@ -51,7 +51,13 @@ from win_dev_doctor.checks.ports import (
 from win_dev_doctor.command_output import decode_command_output
 from win_dev_doctor.docker_ports import DockerBinding, containers_for_port, list_docker_bindings
 from win_dev_doctor.fixer import apply_fixes, list_backups, restore_backup, rollback_last_fix
-from win_dev_doctor.mcp_setup import CLIENTS, configure_client, detect_installed_clients, registration_status
+from win_dev_doctor.mcp_setup import (
+    CLIENTS,
+    configure_client,
+    detect_installed_clients,
+    registration_status,
+    validate_client_config,
+)
 from win_dev_doctor.models import BaseCheck, CheckResult, Status, check_tags, is_slow_check
 from win_dev_doctor.path_snapshot import collect_path_snapshot, diff_snapshot, export_snapshot
 from win_dev_doctor.profile import detect_tool_versions, load_profile_file, render_profile_toml
@@ -2095,6 +2101,32 @@ def fix(
     _run_fix_flow(dry_run=dry_run, yes=yes, fix_path=not no_path, fix_git=not no_git, output=console)
 
 
+def _setup_doctor(targets: list[str], *, json_out: bool) -> None:
+    rows = []
+    for cid in targets:
+        path, state, detail = validate_client_config(cid)
+        rows.append(
+            {"id": cid, "name": CLIENTS[cid].name, "path": str(path), "status": state, "detail": detail}
+        )
+
+    if json_out:
+        typer.echo(json.dumps(rows, indent=2))
+    elif not rows:
+        console.print("[cyan]INFO[/cyan] No existing AI client configs detected.")
+    else:
+        table = Table(title="MCP client config validation", expand=True)
+        table.add_column("Client")
+        table.add_column("Status", no_wrap=True)
+        table.add_column("Config path", overflow="fold")
+        table.add_column("Details", overflow="fold")
+        for row in rows:
+            table.add_row(row["name"], STATUS_BADGE[row["status"]], Text(row["path"]), Text(row["detail"]))
+        console.print(table)
+
+    if any(row["status"] == Status.FAIL for row in rows):
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def setup(
     client: Annotated[
@@ -2124,6 +2156,12 @@ def setup(
     status: Annotated[
         bool, typer.Option("--status", help="Inspect client registrations without changing any files.")
     ] = False,
+    doctor: Annotated[
+        bool, typer.Option("--doctor", help="Check MCP configs for syntax errors and duplicate keys.")
+    ] = False,
+    json_out: Annotated[
+        bool, typer.Option("--json", help="Emit setup --doctor results as JSON.")
+    ] = False,
     list_clients: Annotated[
         bool,
         typer.Option(
@@ -2133,12 +2171,16 @@ def setup(
         ),
     ] = False,
 ) -> None:
-    """Register win-dev-doctor in a supported client's MCP configuration."""
+    """Inspect MCP client configs or register win-dev-doctor."""
     mode = runner.strip().lower()
     if mode not in {"uvx", "wdd"}:
         console.print(f"[red]Invalid runner '{runner}'. Choose 'uvx' or 'wdd'.[/red]")
         raise typer.Exit(code=2)
     use_uvx = mode == "uvx"
+    if doctor and (status or list_clients or remove):
+        raise typer.BadParameter("Use --doctor separately from --status, --list and --remove.")
+    if json_out and not doctor:
+        raise typer.BadParameter("--json requires --doctor.")
     if (status or list_clients) and remove:
         raise typer.BadParameter("Use --status/--list and --remove separately.")
 
@@ -2159,12 +2201,16 @@ def setup(
         targets = list(CLIENTS)
     else:
         targets = detect_installed_clients()
-        if not targets:
+        if not targets and not doctor:
             console.print(
                 "[yellow]No existing AI client configs detected.[/yellow] "
                 "Specify one explicitly, e.g. `wdd setup --client claude-code` or `--client all`."
             )
             return
+
+    if doctor:
+        _setup_doctor(targets, json_out=json_out)
+        return
 
     if list_clients:
         table = Table("ID", "Client", "Status", "Details", title="Supported MCP Clients")

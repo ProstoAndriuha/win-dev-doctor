@@ -62,17 +62,31 @@ Check `readOnlyHint` and `destructiveHint` in the `tools/list` response before a
 
 ## Client Configuration (`wdd setup`)
 
-Use `wdd setup` to inspect or update supported client configs (writes a `.bak` backup first):
+Use `wdd setup` to inspect or update supported client configs. It creates a `.bak` backup before editing an existing file.
 
 ```powershell
 wdd setup --list                       # List supported clients and registration status
 wdd setup --status                     # Inspect registrations without modifying files
+wdd setup --doctor                     # Check detected configs without modifying files
+wdd setup --doctor --client zed --json # Return Zed's validation result as JSON
 wdd setup --dry-run                    # Preview config edits
 wdd setup                              # Register detected clients (via `uvx` by default)
 wdd setup --client cursor,vscode       # Target specific clients
 wdd setup --runner wdd                 # Use local `wdd` binary instead of `uvx`
 wdd setup --remove                     # Remove `win-dev-doctor` entries
 ```
+
+`wdd setup --doctor` checks JSON and TOML syntax and reports duplicate keys,
+including repeated server names. Zed settings may contain comments and trailing
+commas. The check never starts a server, writes a backup or prints config values.
+Use `--client all` to include every supported client.
+
+Each result includes the client, file path, status and a short explanation.
+An invalid config produces `FAIL` and exit code 1. Valid files produce `OK`.
+Missing or unreadable files produce `INFO` and are skipped. The command exits
+with code 0 if there are no failures, including when no clients are detected.
+`--json` returns an array of objects with `id`, `name`, `path`, `status`
+(`ok`, `info` or `fail`) and `detail`.
 
 ### Supported Clients & Config Formats
 

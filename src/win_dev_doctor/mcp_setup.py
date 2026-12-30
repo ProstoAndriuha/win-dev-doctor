@@ -11,6 +11,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from win_dev_doctor.models import Status
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
+
 
 @dataclass(frozen=True, slots=True)
 class ClientSpec:
@@ -141,14 +148,16 @@ def build_server_entry(spec: ClientSpec, *, use_uvx: bool = True) -> dict[str, A
     return entry
 
 
-def _read_config(
-    path: Path, spec: ClientSpec, *, allow_comments: bool = False
-) -> tuple[dict[str, Any], dict[str, Any]]:
+def _json_text(path: Path, spec: ClientSpec, *, allow_comments: bool = False) -> str:
     raw = path.read_text(encoding="utf-8-sig")
     if allow_comments or spec.id == "zed":
-        raw = _JSONC_COMMENTS.sub(lambda token: token.group(1) or " ", raw)
-        raw = _JSONC_TRAILING_COMMAS.sub(lambda token: token.group(1) or "", raw)
-    data = json.loads(raw) if raw.strip() else {}
+        # Keep line and column numbers aligned with the original settings file.
+        raw = _JSONC_COMMENTS.sub(lambda m: m.group(1) or re.sub(r"[^\n]", " ", m[0]), raw)
+        raw = _JSONC_TRAILING_COMMAS.sub(lambda m: m.group(1) or " ", raw)
+    return raw
+
+
+def _server_map(data: Any, spec: ClientSpec) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError("Expected top-level JSON object.")
     servers = data.get(spec.root_key)
@@ -156,7 +165,96 @@ def _read_config(
         servers = {}
     if not isinstance(servers, dict):
         raise ValueError(f"Expected `{spec.root_key}` to be a JSON object.")
-    return data, servers
+    return servers
+
+
+def _read_config(
+    path: Path, spec: ClientSpec, *, allow_comments: bool = False
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw = _json_text(path, spec, allow_comments=allow_comments)
+    data = json.loads(raw) if raw.strip() else {}
+    return data, _server_map(data, spec)
+
+
+def _validate_json(path: Path, spec: ClientSpec) -> str | None:
+    duplicates: set[str] = set()
+
+    def check_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                duplicates.add(key)
+            obj[key] = value
+        return obj
+
+    def reject_constant(value: str) -> None:
+        # The default decoder accepts NaN and infinities outside the JSON grammar.
+        raise ValueError("Invalid JSON number")
+
+    raw = _json_text(path, spec)
+    data = json.loads(raw, object_pairs_hook=check_keys, parse_constant=reject_constant)
+    if duplicates:
+        return "Duplicate JSON keys: " + ", ".join(json.dumps(key) for key in sorted(duplicates))
+    _server_map(data, spec)
+    return None
+
+
+def _validate_toml(path: Path, spec: ClientSpec) -> str | None:
+    raw = path.read_text(encoding="utf-8")
+    try:
+        tomllib.loads(raw)
+        return None
+    except tomllib.TOMLDecodeError as exc:
+        message = str(exc)
+
+    # Only report table names and positions. Other parser messages may quote values.
+    table = re.match(r"Cannot declare (\(.+\)) twice", message)
+    if table:
+        return f"Duplicate TOML table: {table[1]}"
+
+    # Python < 3.14 and older tomli expose the position only in the message.
+    location = re.search(r" \(at (?:line (\d+), column \d+|end of document)\)$", message)
+    where = location[0] if location else ""
+    if not message.startswith("Cannot overwrite a value"):
+        return "Invalid TOML" + where
+
+    # For repeated assignments the parser omits the key. Recover it only when
+    # the offending line is a complete assignment, including dotted server keys.
+    if location:
+        lines = raw.split("\n")
+        index = int(location[1]) - 1 if location[1] else len(lines) - 1
+        try:
+            # A line inside a multiline value could itself look like a key.
+            tomllib.loads("\n".join(lines[:index]))
+            assignment = tomllib.loads(lines[index])
+        except tomllib.TOMLDecodeError:
+            pass
+        else:
+            servers = assignment.get(spec.root_key)
+            keys = servers if isinstance(servers, dict) and servers else assignment
+            if keys:
+                return f"Duplicate TOML key {json.dumps(next(iter(keys)))}{where}"
+    return "Duplicate TOML key" + where
+
+
+def validate_client_config(client_id: str) -> tuple[Path, Status, str]:
+    """Check a config without running launchers, writing files or reporting values."""
+    path = resolve_client_path(client_id)
+    is_toml = path.suffix.lower() == ".toml"
+    validate = _validate_toml if is_toml else _validate_json
+    try:
+        problem = validate(path, CLIENTS[client_id])
+    except FileNotFoundError:
+        return path, Status.INFO, "Skipped missing config"
+    except OSError:
+        return path, Status.INFO, "Skipped unreadable config"
+    except json.JSONDecodeError as exc:
+        return path, Status.FAIL, f"Invalid JSON at line {exc.lineno}, column {exc.colno}"
+    except (ValueError, RecursionError):
+        return path, Status.FAIL, "Invalid TOML config" if is_toml else "Invalid JSON config"
+    if problem:
+        return path, Status.FAIL, problem
+    return path, Status.OK, "Valid TOML" if is_toml else "Valid JSON"
 
 
 def read_servers(client_id: str) -> dict[str, Any]:
