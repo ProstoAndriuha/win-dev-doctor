@@ -396,6 +396,7 @@ Regenerate with `uv run python scripts/generate_checks_table.py`.
 | `git-editor` | toolchain | Verify that global git config core.editor points to an installed editor on PATH or disk. |
 | `pip-config` | toolchain | Check pip configuration files for malformed package index URLs. |
 | `py-packaging` | toolchain | Detect poetry, pdm, hatch, twine, and ruff on PATH and check Poetry virtualenv settings. |
+| `firewall` | runtime | Check for Windows Firewall rules blocking common local dev runtimes or ports. |
 | `git-cred` | toolchain | Check that a global git credential.helper stores the passwords of remotes. |
 | `power-plan` | windows | Read the active Windows power plan and warn when Power Saver may throttle builds. |
 | `sqlite3` | toolchain | Check whether the sqlite3 command-line shell is on PATH and report its version. |
